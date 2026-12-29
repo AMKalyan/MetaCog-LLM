@@ -1,0 +1,47 @@
+"""Run this FIRST on any new model. Checks the letter readout before you spend GPU hours.
+
+Run:  python -m src.smoke_test --model gemma3-270m
+"""
+import argparse
+
+from . import config as C
+from .data import load_items
+from .model_utils import load_model, build_prompt, letter_token_ids, letter_probs, top_tokens, generate
+from .parsing import parse_verbal
+from .prompts import DIRECT, VERBAL, ANSWER_PREFILL, format_question
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True, choices=list(C.MODELS))
+    ap.add_argument("--n", type=int, default=5)
+    ap.add_argument("--dtype", default="auto")
+    ap.add_argument("--load-4bit", action="store_true")
+    args = ap.parse_args()
+
+    tok, model, _ = load_model(C.MODELS[args.model], args.dtype, args.load_4bit)
+    letter_ids = letter_token_ids(tok)
+    print("Letter token IDs:", letter_ids)
+
+    masses = []
+    for it in load_items("mmlu")[: args.n]:
+        q = format_question(it)
+        p = build_prompt(tok, DIRECT.format(q=q), ANSWER_PREFILL)
+        probs, mass = letter_probs(model, tok, p, letter_ids)
+        masses.append(mass)
+        vtext = generate(model, tok, build_prompt(tok, VERBAL.format(q=q)), C.MAX_VERBAL_TOKENS)[0]
+        print("\n" + "=" * 70)
+        print(f"[{it['id']}] correct={it['answer']}")
+        print("Top next tokens:", top_tokens(model, tok, p))
+        print("P(A-D):", [round(x, 3) for x in probs], f"| letter_mass={mass:.3f}")
+        print("Verbal output:", repr(vtext), "->", parse_verbal(vtext))
+
+    print("\n" + "=" * 70)
+    print(f"Mean letter_mass: {sum(masses) / len(masses):.3f}")
+    print("CHECK: letter_mass should be high (ideally > 0.8). If it's low, look at the top")
+    print("tokens above: the model wants to output something other than a letter.")
+    print("CHECK: verbal outputs should parse to (letter, number). Count how many don't.")
+
+
+if __name__ == "__main__":
+    main()

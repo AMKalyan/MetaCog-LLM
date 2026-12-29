@@ -1,0 +1,13 @@
+# On a laptop, install CPU PyTorch first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# On Kaggle, torch is already installed.
+torch
+transformers>=4.50     # Gemma 3 needs >= 4.50; Gemma 4 may need the latest version
+accelerate
+datasets
+pandas
+numpy
+scikit-learn
+matplotlib
+tqdm
+bitsandbytes; platform_system == "Linux"   # only for --load-4bit on GPU
