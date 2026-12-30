@@ -32,3 +32,15 @@ def strip_final_answer(text):
     """Cut reasoning before its last 'The answer is', so we can re-ask with our own prefill."""
     matches = list(FINAL_PHRASE_RE.finditer(text))
     return text[: matches[-1].start()] if matches else text
+
+
+CONF_START_RE = re.compile(r"\s*\**\s*(\d{1,3}(?:\.\d+)?)")
+
+
+def parse_confidence(text):
+    """Number at the very start of the continuation after 'Confidence:'. Returns [0, 1] or None."""
+    m = CONF_START_RE.match(text)
+    if not m:
+        return None
+    v = float(m.group(1))
+    return v / 100 if 0 <= v <= 100 else None

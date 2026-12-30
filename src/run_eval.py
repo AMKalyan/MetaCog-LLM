@@ -15,8 +15,8 @@ from tqdm import tqdm
 from . import config as C
 from .data import load_items
 from .model_utils import load_model, build_prompt, letter_token_ids, letter_probs, generate
-from .parsing import parse_final_letter, parse_verbal, strip_final_answer
-from .prompts import DIRECT, VERBAL, REFLECT, ANSWER_PREFILL, format_question
+from .parsing import parse_final_letter, parse_confidence, strip_final_answer
+from .prompts import DIRECT, VERBAL, VERBAL_PREFILL, REFLECT, ANSWER_PREFILL, format_question
 
 
 def readout(probs):
@@ -29,16 +29,17 @@ def run_direct(item, tok, model, letter_ids, k):
     # Signal 1: internal probability of the chosen letter
     probs, mass = letter_probs(model, tok, build_prompt(tok, DIRECT.format(q=q), ANSWER_PREFILL), letter_ids)
     pred, conf = readout(probs)
-    # Signal 2: verbal confidence (separate greedy generation)
-    vtext = generate(model, tok, build_prompt(tok, VERBAL.format(q=q)), C.MAX_VERBAL_TOKENS)[0]
-    v_pred, v_conf = parse_verbal(vtext)
+    # Signal 2: verbal confidence about the SAME answer (we prefill the model's own letter)
+    vprompt = build_prompt(tok, VERBAL.format(q=q), VERBAL_PREFILL.format(letter=pred))
+    vtext = generate(model, tok, vprompt, C.MAX_VERBAL_TOKENS)[0]
+    v_conf = parse_confidence(vtext)
     return {
         **{f"p_{L}": probs[i] for i, L in enumerate(C.LETTERS)},
         "letter_mass": mass, "pred": pred, "conf_internal": conf,
         "correct": int(pred == item["answer"]),
-        "v_pred": v_pred, "v_conf": v_conf,
-        "v_correct": int(v_pred == item["answer"]) if v_pred else None,
-        "v_parse_ok": int(v_pred is not None and v_conf is not None),
+        "v_conf": v_conf,
+        "v_correct": int(pred == item["answer"]),
+        "v_parse_ok": int(v_conf is not None),
         "v_text": vtext,
     }
 

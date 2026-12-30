@@ -7,8 +7,8 @@ import argparse
 from . import config as C
 from .data import load_items
 from .model_utils import load_model, build_prompt, letter_token_ids, letter_probs, top_tokens, generate
-from .parsing import parse_verbal
-from .prompts import DIRECT, VERBAL, ANSWER_PREFILL, format_question
+from .parsing import parse_confidence
+from .prompts import DIRECT, VERBAL, VERBAL_PREFILL, ANSWER_PREFILL, format_question
 
 
 def main():
@@ -29,18 +29,21 @@ def main():
         p = build_prompt(tok, DIRECT.format(q=q), ANSWER_PREFILL)
         probs, mass = letter_probs(model, tok, p, letter_ids)
         masses.append(mass)
-        vtext = generate(model, tok, build_prompt(tok, VERBAL.format(q=q)), C.MAX_VERBAL_TOKENS)[0]
+        pred = C.LETTERS[max(range(4), key=lambda i: probs[i])]
+        vprompt = build_prompt(tok, VERBAL.format(q=q), VERBAL_PREFILL.format(letter=pred))
+        vtext = generate(model, tok, vprompt, C.MAX_VERBAL_TOKENS)[0]
         print("\n" + "=" * 70)
         print(f"[{it['id']}] correct={it['answer']}")
         print("Top next tokens:", top_tokens(model, tok, p))
         print("P(A-D):", [round(x, 3) for x in probs], f"| letter_mass={mass:.3f}")
-        print("Verbal output:", repr(vtext), "->", parse_verbal(vtext))
+        print(f"Predicted {pred} | verbal continuation:", repr(vtext), "->", parse_confidence(vtext))
 
     print("\n" + "=" * 70)
     print(f"Mean letter_mass: {sum(masses) / len(masses):.3f}")
     print("CHECK: letter_mass should be high (ideally > 0.8). If it's low, look at the top")
     print("tokens above: the model wants to output something other than a letter.")
-    print("CHECK: verbal outputs should parse to (letter, number). Count how many don't.")
+    print("CHECK: every verbal continuation should parse to a number between 0 and 1.")
+    print("CHECK: does the model always predict the same letter? (answer-letter bias)")
 
 
 if __name__ == "__main__":
