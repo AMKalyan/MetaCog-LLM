@@ -27,7 +27,7 @@ def readout(probs):
 def run_direct(item, tok, model, letter_ids, k):
     q = format_question(item)
     # Signal 1: internal probability of the chosen letter
-    probs, mass = letter_probs(model, tok, build_prompt(tok, DIRECT.format(q=q), ANSWER_PREFILL), letter_ids)
+    probs, mass, margin = letter_probs(model, tok, build_prompt(tok, DIRECT.format(q=q), ANSWER_PREFILL), letter_ids)
     pred, conf = readout(probs)
     # Signal 2: verbal confidence about the SAME answer (we prefill the model's own letter)
     vprompt = build_prompt(tok, VERBAL.format(q=q), VERBAL_PREFILL.format(letter=pred))
@@ -35,7 +35,7 @@ def run_direct(item, tok, model, letter_ids, k):
     v_conf = parse_confidence(vtext)
     return {
         **{f"p_{L}": probs[i] for i, L in enumerate(C.LETTERS)},
-        "letter_mass": mass, "pred": pred, "conf_internal": conf,
+        "letter_mass": mass, "pred": pred, "conf_internal": conf, "margin": margin,
         "correct": int(pred == item["answer"]),
         "v_conf": v_conf,
         "v_correct": int(pred == item["answer"]),
@@ -51,7 +51,7 @@ def run_reflect(item, tok, model, letter_ids, k):
     reasoning = generate(model, tok, user_prompt, C.MAX_REASONING_TOKENS)[0]
     stated = parse_final_letter(reasoning)
     ro_prompt = user_prompt + strip_final_answer(reasoning).rstrip() + "\n" + ANSWER_PREFILL
-    probs, mass = letter_probs(model, tok, ro_prompt, letter_ids)
+    probs, mass, margin = letter_probs(model, tok, ro_prompt, letter_ids)
     pred, conf = readout(probs)
     # Signal 3: consistency across k sampled reasoning paths (batched in one call)
     samples = generate(model, tok, user_prompt, C.MAX_REASONING_TOKENS,
@@ -60,7 +60,7 @@ def run_reflect(item, tok, model, letter_ids, k):
     valid = [l for l in letters if l]
     return {
         **{f"p_{L}": probs[i] for i, L in enumerate(C.LETTERS)},
-        "letter_mass": mass, "pred": pred, "conf_internal": conf,
+        "letter_mass": mass, "pred": pred, "conf_internal": conf, "margin": margin,
         "correct": int(pred == item["answer"]),
         "stated_answer": stated,
         "reasoning_truncated": int(stated is None),

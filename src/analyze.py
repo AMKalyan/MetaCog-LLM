@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from . import config as C
-from .metrics import summarize, reliability_curve, type2_auroc
+from .metrics import summarize, reliability_curve, type2_auroc, bootstrap_ci
 
 
 def signals_for(df, condition):
@@ -42,6 +42,14 @@ def main():
                          **summarize(conf.to_numpy(float), corr.to_numpy(int)),
                          "mean_letter_mass": df["letter_mass"].mean(), **extra})
             curves.append((model, dataset, name, reliability_curve(conf.to_numpy(float), corr.to_numpy(float))))
+        # Margin is not a probability: report sensitivity (AUROC) only, no ECE/Brier
+        if "margin" in df.columns:
+            sig = "internal_margin" if condition == "direct" else "margin_after_reflection"
+            m, c = df["margin"].to_numpy(float), df["correct"].to_numpy(int)
+            lo, hi = bootstrap_ci(type2_auroc, m, c)
+            rows.append({"model": model, "dataset": dataset, "condition": condition, "signal": sig,
+                         "n": len(m), "accuracy": c.mean(), "type2_auroc": type2_auroc(m, c),
+                         "auroc_lo": lo, "auroc_hi": hi})
         if dataset == "mmlu" and condition == "direct":
             for subj, g in df.groupby("subject"):
                 per_subject.append({"model": model, "subject": subj, "n": len(g),

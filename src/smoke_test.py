@@ -27,7 +27,7 @@ def main():
     for it in load_items("mmlu")[: args.n]:
         q = format_question(it)
         p = build_prompt(tok, DIRECT.format(q=q), ANSWER_PREFILL)
-        probs, mass = letter_probs(model, tok, p, letter_ids)
+        probs, mass, margin = letter_probs(model, tok, p, letter_ids)
         masses.append(mass)
         pred = C.LETTERS[max(range(4), key=lambda i: probs[i])]
         vprompt = build_prompt(tok, VERBAL.format(q=q), VERBAL_PREFILL.format(letter=pred))
@@ -35,7 +35,7 @@ def main():
         print("\n" + "=" * 70)
         print(f"[{it['id']}] correct={it['answer']}")
         print("Top next tokens:", top_tokens(model, tok, p))
-        print("P(A-D):", [round(x, 3) for x in probs], f"| letter_mass={mass:.3f}")
+        print("P(A-D):", [round(x, 3) for x in probs], f"| letter_mass={mass:.3f} | margin={margin:.2f}")
         print(f"Predicted {pred} | verbal continuation:", repr(vtext), "->", parse_confidence(vtext))
 
     print("\n" + "=" * 70)

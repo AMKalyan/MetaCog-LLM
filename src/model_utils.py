@@ -66,26 +66,34 @@ def letter_token_ids(tok):
 
 
 @torch.no_grad()
-def next_token_probs(model, tok, prompt):
+def next_token_logprobs(model, tok, prompt):
+    """Log-probabilities for every possible next token (float32 for accuracy)."""
     logits = model(**_encode(tok, model, prompt)).logits[0, -1].float()
     if torch.isnan(logits).any():
         raise FloatingPointError("NaN logits - try --dtype float32 or bfloat16")
-    return logits.softmax(-1)
+    return logits.log_softmax(-1)
 
 
 def letter_probs(model, tok, prompt, letter_ids):
-    """Returns (normalised probs over A-D, letter_mass).
+    """Returns (normalised probs over A-D, letter_mass, margin).
+
     letter_mass = total probability on the 4 letters. If it's low, the model
-    wanted to say something else and the readout is unreliable."""
-    probs = next_token_probs(model, tok, prompt)
-    raw = [probs[letter_ids[L]].sum().item() for L in LETTERS]
-    mass = sum(raw)
-    norm = [r / mass for r in raw] if mass > 0 else [0.25] * 4
-    return norm, mass
+    wanted to say something else and the readout is unreliable.
+    margin = log-prob of the top letter minus the second letter. Unlike a
+    probability it never saturates at 1.0, so it still ranks very confident
+    answers - useful for type-2 AUROC (not for ECE/Brier: it isn't a probability)."""
+    logp = next_token_logprobs(model, tok, prompt)
+    # each letter's log-prob, combining its "A" and " A" token versions
+    letter_logp = torch.stack([torch.logsumexp(logp[letter_ids[L]], 0) for L in LETTERS])
+    mass = letter_logp.exp().sum().item()
+    norm = (letter_logp - torch.logsumexp(letter_logp, 0)).exp().tolist()
+    top2 = torch.topk(letter_logp, 2).values
+    margin = (top2[0] - top2[1]).item()
+    return norm, mass, margin
 
 
 def top_tokens(model, tok, prompt, k=10):
-    probs = next_token_probs(model, tok, prompt)
+    probs = next_token_logprobs(model, tok, prompt).exp()
     top = torch.topk(probs, k)
     return [(tok.decode([int(i)]), round(p.item(), 3)) for p, i in zip(top.values, top.indices)]
 

@@ -15,7 +15,7 @@ ARC_N = 500                # ARC-Challenge questions (4-option only)
 REFLECT_N = 500            # MMLU subset for the (expensive) reflection condition
 
 # Generation settings
-MAX_VERBAL_TOKENS = 24     # "Answer: X\nConfidence: NN"
+MAX_VERBAL_TOKENS = 4      # only the number after "Confidence:" is needed
 MAX_REASONING_TOKENS = 256 # brief step-by-step reasoning
 K_SAMPLES = 5              # samples for the consistency signal
 SAMPLE_TEMPERATURE = 0.7   # pure temperature sampling (top-k/top-p disabled)
