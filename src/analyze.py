@@ -88,7 +88,7 @@ def main():
         fig, ax = plt.subplots(figsize=(7, 4))
         for signal, gs in g.groupby("signal"):
             gs = gs.sort_values("model", key=lambda s: s.map(model_rank))
-            yerr = [gs["type2_auroc"] - gs["auroc_lo"], gs["auroc_hi"] - gs["type2_auroc"]]
+            yerr = yerr = [(gs["type2_auroc"] - gs["auroc_lo"]).to_numpy(), (gs["auroc_hi"] - gs["type2_auroc"]).to_numpy()]
             ax.errorbar(gs["model"], gs["type2_auroc"], yerr=yerr, fmt="o-", capsize=3, label=signal)
         ax.axhline(0.5, color="gray", ls=":", label="no sensitivity")
         ax.set(ylabel="Type-2 AUROC", title=f"Metacognitive sensitivity: {dataset}")
