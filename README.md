@@ -63,7 +63,6 @@ prompted self-reflection?
 ```
 MetaCog-LLM/
 ├── README.md                  project overview, results, limitations
-├── KAGGLE.md                  step-by-step guide for running on a Kaggle GPU
 ├── requirements.txt           Python packages
 ├── .gitignore                 files Git should not track
 │
