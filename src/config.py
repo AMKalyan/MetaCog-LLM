@@ -16,7 +16,7 @@ REFLECT_N = 500            # MMLU subset for the (expensive) reflection conditio
 
 # Generation settings
 MAX_VERBAL_TOKENS = 4      # only the number after "Confidence:" is needed
-MAX_REASONING_TOKENS = 256 # brief step-by-step reasoning
+MAX_REASONING_TOKENS = 512 # reasoning budget; generation stops early when the model finishes
 K_SAMPLES = 5              # samples for the consistency signal
 SAMPLE_TEMPERATURE = 0.7   # pure temperature sampling (top-k/top-p disabled)
 FLUSH_EVERY = 25           # save results to disk every N questions

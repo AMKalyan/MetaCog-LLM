@@ -64,7 +64,7 @@ def run_reflect(item, tok, model, letter_ids, k):
         "correct": int(pred == item["answer"]),
         "stated_answer": stated,
         "reasoning_truncated": int(stated is None),
-        "sample_letters": "".join(l or "-" for l in letters),
+        "sample_letters": "".join(l or "x" for l in letters),  # x = sample gave no parsable answer
         "sample_parse_rate": len(valid) / k,
         "agreement": sum(l == pred for l in valid) / len(valid) if valid else None,
         "majority": Counter(valid).most_common(1)[0][0] if valid else None,
