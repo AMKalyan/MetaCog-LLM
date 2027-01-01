@@ -20,32 +20,52 @@ prompted self-reflection?
 
 ## Status
 - [x] MMLU, direct: Gemma 3 270M, 1B, 4B
-- [ ] ARC-Challenge, direct
+- [x] ARC-Challenge, direct: Gemma 3 270M, 1B, 4B
 - [ ] Reflect condition (500-question MMLU subset)
 - [ ] Gemma 4 E4B (robustness check)
 - [ ] 1B in float32 (numeric-precision check)
 - [ ] 12B in 4-bit (separate condition)
 
-## Results so far: MMLU, direct condition
-1,425 questions per model; brackets are 95% bootstrap intervals.
+## Results so far: direct condition
+Brackets are 95% bootstrap intervals. ECE is for internal confidence.
 
-| Model | Accuracy | Mean confidence | ECE (internal) | AUROC internal | AUROC margin | AUROC verbal |
+**MMLU (1,425 questions per model)**
+
+| Model | Accuracy | Mean confidence | ECE | AUROC internal | AUROC margin | AUROC verbal |
 |---|---|---|---|---|---|---|
 | Gemma 3 270M | 0.228 | 0.725 | 0.498 | 0.509 [0.471, 0.542] | 0.512 [0.477, 0.545] | 0.489 [0.461, 0.519] |
 | Gemma 3 1B | 0.399 | 0.978 | 0.580 | 0.600 [0.570, 0.631] | 0.601 [0.571, 0.631] | 0.485 [0.459, 0.513] |
 | Gemma 3 4B | 0.596 | 0.991 | 0.396 | 0.704 [0.678, 0.731] | 0.743 [0.718, 0.768] | 0.584 [0.559, 0.611] |
 
+**ARC-Challenge (500 questions per model)**
+
+| Model | Accuracy | Mean confidence | ECE | AUROC internal | AUROC margin | AUROC verbal |
+|---|---|---|---|---|---|---|
+| Gemma 3 270M | 0.230 | 0.756 | 0.526 | 0.480 [0.425, 0.540] | 0.481 [0.425, 0.539] | 0.519 [0.472, 0.564] |
+| Gemma 3 1B | 0.466 | 0.986 | 0.520 | 0.583 [0.533, 0.630] | 0.582 [0.531, 0.629] | 0.475 [0.433, 0.517] |
+| Gemma 3 4B | 0.766 | 0.996 | 0.230 | 0.775 [0.726, 0.822] | 0.827 [0.788, 0.864] | 0.489 [0.448, 0.535] |
+
+**Gemma 3 4B: accuracy at each stated confidence level**
+
+| Stated confidence | MMLU answers | MMLU accuracy | ARC answers | ARC accuracy |
+|---|---|---|---|---|
+| 100 | 677 | 68.1% | 368 | 76.1% |
+| 95 | 736 | 51.9% | 132 | 78.0% |
+| 85 or 90 | 12 | 50.0% | 0 | n/a |
+
 **Observations**
-1. **Sensitivity rises with scale.** Internal AUROC goes from chance (270M) to 0.60 (1B) to 0.70 (4B), with non-overlapping intervals.
-2. **All models are strongly overconfident.** 1B and 4B report ~0.98-0.99 average confidence against 0.40 and 0.60 accuracy.
-3. **Stated confidence lags internal confidence.** Verbal AUROC is at chance for 270M and 1B, appears at 4B (0.58), and stays below internal (0.70).
-4. **Probability saturation hides sensitivity in confident models.** At 4B, the margin gives AUROC 0.74 vs 0.70 from probabilities.
-5. **270M performs at or below chance**, with a strong answer-letter bias, so its sensitivity is a floor rather than an interpretable estimate.
+1. **Sensitivity rises with scale on both datasets.** Internal AUROC goes from chance (270M) to about 0.6 (1B) to 0.70 (MMLU) and 0.77 (ARC) for 4B. The 1B and 4B intervals do not overlap on either dataset.
+2. **All models are strongly overconfident.** 1B and 4B report about 0.98-1.0 average confidence against 40-77% accuracy.
+3. **Stated confidence is coarse and weakly informative.** 4B used essentially two values, 95 and 100. On MMLU, answers rated 100 were more accurate than those rated 95 (68% vs 52%), giving verbal AUROC 0.58; on ARC the two levels did not differ (76% vs 78%), and verbal AUROC was at chance (0.49). 270M and 1B were at chance on both. Internal probabilities were more informative for every model on both datasets.
+4. **Probability saturation hides sensitivity in confident models.** For 4B, the margin gives higher AUROC than probabilities (0.74 vs 0.70 on MMLU, 0.83 vs 0.77 on ARC), and the gap is larger on ARC, where confidence is more saturated (mean 0.996).
+5. **An easier task can make calibration look better without any change in the model.** 4B's ECE is 0.23 on ARC vs 0.40 on MMLU, because ARC is easier while its confidence stays near 1.
+6. **270M performs at or below chance** on both datasets, with a strong answer-letter bias, so its sensitivity is a floor rather than an interpretable estimate.
 
-**Caveats:** type-2 AUROC partly depends on task accuracy (Fleming & Lau, 2014), and accuracy also rises with scale, so part of the sensitivity increase may reflect accuracy; meta-d' would separate the two. Comparisons use non-overlapping intervals; a paired bootstrap is the formal test. One dataset so far (ARC pending).
+**Caveats:** type-2 AUROC partly depends on task accuracy (Fleming & Lau, 2014), and accuracy rises with scale; 4B's AUROC is also higher on ARC, where its accuracy is higher. Part of the sensitivity increase may therefore reflect accuracy; meta-d' would separate the two. Comparisons use non-overlapping intervals; a paired bootstrap is the formal test. ARC intervals are wider (n = 500), and the 270M and 1B intervals overlap slightly there.
 
-![Metacognitive sensitivity by model](figures/auroc__mmlu.png)
-![Reliability diagram, internal confidence](figures/reliability__mmlu__internal.png)
+![Metacognitive sensitivity by model, MMLU](figures/auroc__mmlu.png)
+![Metacognitive sensitivity by model, ARC](figures/auroc__arc.png)
+![Reliability diagram, internal confidence, MMLU](figures/reliability__mmlu__internal.png)
 
 ## Methods notes
 - **Smoke test before every model.** The first test (270M) showed probability leaking to formatting tokens (`**`, `(`) and the verbal prompt's placeholder being copied literally. Fixed by ending the prefill with `(` and prefilling the model's own answer before `Confidence:`. Letter mass is now ~1.0 for all models.
@@ -63,6 +83,7 @@ prompted self-reflection?
 ```
 MetaCog-LLM/
 ├── README.md                  project overview, results, limitations
+├── KAGGLE.md                  step-by-step guide for running on a Kaggle GPU
 ├── requirements.txt           Python packages
 ├── .gitignore                 files Git should not track
 │
@@ -101,4 +122,4 @@ python -m src.smoke_test --model gemma3-1b
 python -m src.run_eval --model gemma3-1b --dataset mmlu --condition direct
 python -m src.analyze
 ```
-Full runs use a free Kaggle GPU; see `KAGGLE.md`.
+Full runs use a free Kaggle GPU.
